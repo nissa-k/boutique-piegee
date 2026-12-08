@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La boutique piégée</title>
+<meta name="claude:search" content="Simulateur interactif de cyberattaque contre un petit commerce. On coche les protections de la boutique (mots de passe, VLAN, pare-feu, mises à jour, SIEM, sauvegarde), on lance l'attaque et on regarde le pirate passer du frigo connecté à la caisse, avec un journal d'alertes façon SOC. Score de résistance sur 100 à partager, puis un mini-cours qui explique chaque protection.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, un jouet pédagogique sérieux, à partager sur LinkedIn
+   IDEA l'écran de supervision d'un SOC posé sur le plan d'une boutique
+   PICTURE le réseau de la boutique, les équipements s'allument en rouge quand le pirate passe
+   COLOUR acier #d5dbe0, noir, blanc, rouge alarme #e8251a, vert sûr ; nuit #16191c
+   TYPE Inter Tight 800 + Inter, journal en JetBrains Mono
+   LAYOUT laptop : plan 60 % à gauche, réglages + journal à droite ; téléphone : titre, plan, réglages, journal */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#ffffff,#1f2327);--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#4b5560,#9aa4ad);--line:light-dark(#b7c0c8,#343a40);--red:#e8251a;--ok:light-dark(#0e8a4a,#3fd17f);--zone1:light-dark(#efe6ff,#2a2340);--zone2:light-dark(#e3f4ea,#1b2e24);--zone3:light-dark(#fff1d6,#33291a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible+span{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px 32px;margin-bottom:20px}
+.top h1{font-size:clamp(34px,5vw,52px);font-weight:800;text-wrap:balance}
+.top p{margin:8px 0 0;max-width:60ch;color:var(--mute)}
+.score{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 18px}
+.score b{font:800 clamp(36px,5vw,48px)/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.score span{font-size:14px;color:var(--mute);max-width:16ch;line-height:1.3}
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band" style="padding-bottom:0">
+<div class="wrap top">
+  <div>
+    <h1>Ta boutique résiste-t-elle à un pirate ?</h1>
+    <p>Coche les protections d'un petit commerce, lance l'attaque, et regarde jusqu'où le pirate va : frigo connecté, caméra, caisse, NAS.</p>
+  </div>
+  <div class="score" aria-live="polite"><b id="sc">–</b><span id="scl">Score de résistance sur 100</span></div>
+</div>
+</header>
+
+<style>
+.map{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;position:relative;align-self:start}
+@media(min-width:861px){.map{position:sticky;top:16px}}
+.stage{position:relative;aspect-ratio:10/7;min-height:300px}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.edge{stroke:var(--line);stroke-width:2;vector-effect:non-scaling-stroke;fill:none}
+.edge.hot{stroke:var(--red);stroke-width:3;stroke-dasharray:6 5;animation:flow .6s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-11}}
+.zone{opacity:0;transition:opacity .4s}
+.seg .zone{opacity:1}
+.zl{font:600 12px Inter,sans-serif;fill:var(--mute)}
+.node{position:absolute;transform:translate(-50%,-26px);display:flex;flex-direction:column;align-items:center;gap:4px;width:96px;text-align:center}
+.ic{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:var(--bg);border:2px solid var(--line);transition:all .3s}
+.ic svg{width:28px;height:28px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.node small{font-size:13px;font-weight:600;line-height:1.2}
+.node.bad .ic{background:var(--red);border-color:var(--red);box-shadow:0 0 0 6px color-mix(in srgb,var(--red) 25%,transparent)}
+.node.bad .ic svg{stroke:#fff}
+.node.safe .ic{border-color:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 25%,transparent)}
+.node.hacker .ic{background:#0b0d0f;border-color:#0b0d0f}.node.hacker .ic svg{stroke:var(--red)}
+@media(max-width:520px){.node{width:72px;transform:translate(-50%,-20px)}.ic{width:40px;height:40px;border-radius:11px}.ic svg{width:22px;height:22px}.node small{font-size:12px}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--mute);margin-right:6px;vertical-align:middle}
+</style>
+<main class="band" style="padding-top:20px">
+<div class="wrap grid">
+<section class="map" aria-label="Plan du réseau de la boutique">
+  <div class="stage" id="stage">
+    <svg id="lines" viewBox="0 0 100 70" preserveAspectRatio="none" aria-hidden="true">
+      <rect class="zone" x="2" y="40" width="40" height="28" rx="2" fill="var(--zone1)"/>
+      <rect class="zone" x="44" y="40" width="54" height="28" rx="2" fill="var(--zone3)"/>
+      <rect class="zone" x="62" y="12" width="36" height="22" rx="2" fill="var(--zone2)"/>
+    </svg>
+    <div id="nodes"></div>
+  </div>
+  <div class="legend" id="legend"><span><i style="background:var(--red)"></i>Compromis</span><span><i style="background:var(--ok)"></i>A résisté</span><span id="lz" hidden><i style="background:var(--zone1)"></i>VLAN objets · <i style="background:var(--zone3)"></i>VLAN caisse · <i style="background:var(--zone2)"></i>VLAN wifi clients</span></div>
+</section>
+
+<style>
+.side{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.card h2{font-size:20px;margin-bottom:10px}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}
+.opt:first-of-type{border-top:0}
+.opt input{position:absolute;opacity:0}
+.opt .bx{flex:none;width:26px;height:26px;border-radius:7px;border:2px solid var(--mute);display:grid;place-items:center;margin-top:1px}
+.opt input:checked+.bx{background:var(--ok);border-color:var(--ok)}
+.opt input:checked+.bx::after{content:"";width:7px;height:12px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.opt b{display:block;font-size:15px}
+.opt em{font-style:normal;font-size:13px;color:var(--mute);line-height:1.35;display:block}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.go{background:var(--red);border-color:var(--red);color:#fff;flex:1 1 180px;font-size:16px}
+.go:disabled{opacity:.6;cursor:wait}
+</style>
+<div class="side">
+<section class="card" aria-label="Protections">
+  <h2>Les protections de la boutique</h2>
+  <div id="opts"></div>
+  <div class="acts">
+    <button class="go" id="go">Lancer l'attaque</button>
+    <button id="pTyp">Boutique typique</button>
+    <button id="pMax">Tout cocher</button>
+    <button id="rst">Réinitialiser</button>
+  </div>
+</section>
+
+<style>
+.log{font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;background:#0b0d0f;color:#d5dbe0;border-radius:12px;padding:12px;height:260px;overflow-y:auto;margin:0}
+.log div{padding:2px 0}
+.log .t{color:#7d8790;margin-right:8px}
+.log .bad{color:#ff6b61}.log .good{color:#5be39a}.log .info{color:#d5dbe0}
+.res{margin-top:12px;font-size:15px}
+.res[hidden]{display:none}
+</style>
+<section class="card" aria-label="Journal du SIEM">
+  <h2>Journal d'alertes</h2>
+  <div class="log" id="log" aria-live="polite"><div class="info"><span class="t">--:--:--</span>En attente. Coche tes protections puis lance l'attaque.</div></div>
+  <div class="res" id="res" hidden>
+    <p id="verdict" style="margin:0 0 10px"></p>
+    <button id="share">Copier mon score pour LinkedIn</button>
+  </div>
+</section>
+</div>
+</div>
+</main>
+
+<style>
+.cours h2{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
+.cours>.wrap>p{margin:0 0 20px;color:var(--mute);max-width:65ch}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.lc{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.lc h3{font:800 19px/1.2 "Inter Tight",sans-serif;letter-spacing:-.01em;margin:0 0 10px}
+.lc dl{margin:0;display:grid;gap:8px}
+.lc dt{font-size:13px;font-weight:600;color:var(--mute)}
+.lc dd{margin:0;font-size:15px;line-height:1.45}
+.lc .risk{color:var(--red)}
+.help{margin-top:20px;background:var(--ink);color:var(--bg);border-radius:16px;padding:18px 22px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between}
+.help b{font:800 20px "Inter Tight",sans-serif}
+.help a{color:inherit;font-weight:600}
+</style>
+<section class="band cours" style="padding-top:8px" aria-label="Mini-cours">
+<div class="wrap">
+  <h2>Mini-cours : les 6 protections expliquées</h2>
+  <p>Ce que fait chaque case du simulateur, pourquoi le pirate s'arrête, et comment l'appliquer dans une vraie boutique.</p>
+  <div class="cards">
+    <article class="lc"><h3>Mots de passe par défaut changés</h3><dl>
+      <dt>C'est quoi</dt><dd>Les appareils sortent d'usine avec des identifiants comme admin/admin, les mêmes sur des milliers d'exemplaires et publiés dans les notices.</dd>
+      <dt>Le risque</dt><dd class="risk">C'est la toute première chose que les robots d'attaque essaient.</dd>
+      <dt>En boutique</dt><dd>Changer le mot de passe dès l'installation, un mot de passe différent par appareil, rangé dans un gestionnaire de mots de passe.</dd></dl></article>
+    <article class="lc"><h3>Rien d'exposé sur Internet</h3><dl>
+      <dt>C'est quoi</dt><dd>Une page d'administration joignable depuis Internet, c'est une porte de service qui donne directement sur la rue.</dd>
+      <dt>Le risque</dt><dd class="risk">Des moteurs scannent Internet en permanence et listent ces portes ouvertes en quelques heures.</dd>
+      <dt>En boutique</dt><dd>Fermer les redirections de ports et l'UPnP sur la box. Pour gérer à distance, passer par un VPN.</dd></dl></article>
+    <article class="lc"><h3>Mises à jour faites</h3><dl>
+      <dt>C'est quoi</dt><dd>Une mise à jour corrige des failles. Une fois publiées, ces failles deviennent un mode d'emploi pour les attaquants.</dd>
+      <dt>Le risque</dt><dd class="risk">Un appareil jamais mis à jour reste ouvert même avec un bon mot de passe.</dd>
+      <dt>En boutique</dt><dd>Activer les mises à jour automatiques, vérifier une fois par mois, remplacer le matériel qui n'est plus suivi par le fabricant.</dd></dl></article>
+    <article class="lc"><h3>Réseau découpé en VLAN</h3><dl>
+      <dt>C'est quoi</dt><dd>Découper un seul réseau en zones étanches : caisse et NAS d'un côté, objets connectés de l'autre, wifi clients à part.</dd>
+      <dt>Le risque sans</dt><dd class="risk">Un seul appareil piraté, même un frigo, donne accès à tout le reste, et le trafic de la caisse peut être intercepté.</dd>
+      <dt>En boutique</dt><dd>Un switch manageable et un routeur pare-feu, des règles qui interdisent les échanges entre zones, et un wifi invités isolé.</dd></dl></article>
+    <article class="lc"><h3>Surveillance (SIEM) avec alertes</h3><dl>
+      <dt>C'est quoi</dt><dd>Un SIEM rassemble les journaux de tous les équipements, repère les comportements anormaux et déclenche une alerte.</dd>
+      <dt>Le risque sans</dt><dd class="risk">L'attaque peut durer des semaines sans que personne ne s'en rende compte.</dd>
+      <dt>En boutique</dt><dd>Passer par un prestataire qui surveille et alerte. Côté outils libres, Wazuh est une référence pour apprendre.</dd></dl></article>
+    <article class="lc"><h3>Sauvegarde hors ligne</h3><dl>
+      <dt>C'est quoi</dt><dd>La règle 3-2-1 : 3 copies des données, sur 2 supports différents, dont 1 débranchée ou hors du magasin.</dd>
+      <dt>Le risque sans</dt><dd class="risk">Un rançongiciel chiffre aussi les sauvegardes restées branchées au réseau.</dd>
+      <dt>En boutique</dt><dd>Un disque externe débranché après chaque sauvegarde, ou une sauvegarde en ligne versionnée. Tester une restauration de temps en temps.</dd></dl></article>
+  </div>
+  <div class="help"><b>Victime d'une cyberattaque ?</b><span>Particuliers, entreprises, commerces : <a href="https://www.17cyber.gouv.fr">17cyber.gouv.fr</a> (17cyber.gouv.fr), le service d'aide officiel en ligne.</span></div>
+</div>
+</section>
+
+<style>
+.foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;font-size:15px;color:var(--mute)}
+.foot b{color:var(--ink)}
+</style>
+<footer class="band" style="padding-top:0">
+<div class="wrap foot">
+  <p><b>Pourquoi ce simulateur ?</b> En octobre 2026, une cyberattaque a visé des centaines de frigos connectés en France et fait perdre de la marchandise à des commerçants. Dans un petit commerce, la caisse, la caméra et le frigo partagent souvent le même réseau.</p>
+  <p><b>Ce qui est simulé.</b> Un scénario pédagogique simplifié, sans vraie attaque : chaque étape montre ce qu'une protection empêche. Les vraies attaques ont plus d'étapes, mais la logique est la même.</p>
+  <p><b>Créé par Nissa Karadag</b>, étudiant en B3 Cybersécurité à Ynov, en alternance dans l'installation de caisses et de réseaux pour commerçants.</p>
+</div>
+</footer>
+
+<script>
+{
+const ICON={
+ hack:'<path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/><circle cx="12" cy="8" r="4"/><path d="M9 8h6"/>',
+ net:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
+ box:'<rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01M8 9a6 6 0 0 1 8 0M5.5 6.5a10 10 0 0 1 13 0"/>',
+ wifi:'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+ frigo:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M6 9h12M9 5v2M9 12v3"/>',
+ cam:'<rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3z"/>',
+ caisse:'<rect x="4" y="10" width="16" height="10" rx="2"/><path d="M7 10V4h10v6M8 14h3M14 14h2M8 17h8"/>',
+ nas:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h8M15 18h.01"/>'
+};
+const N=[
+ {id:'hack',l:'Pirate',x:12,y:12},
+ {id:'net',l:'Internet',x:34,y:12},
+ {id:'box',l:'Box / routeur',x:52,y:30},
+ {id:'wifi',l:'Wifi clients',x:80,y:22},
+ {id:'frigo',l:'Frigo connecté',x:12,y:57},
+ {id:'cam',l:'Caméra',x:32,y:57},
+ {id:'caisse',l:'Caisse',x:58,y:57},
+ {id:'nas',l:'NAS (factures)',x:84,y:57}
+];
+const E=[['hack','net'],['net','box'],['box','wifi'],['box','frigo'],['box','cam'],['box','caisse'],['box','nas'],['hack','wifi']];
+const O=[
+ {id:'pwd',t:'Mots de passe par défaut changés',d:'Plus de admin/admin sur le frigo, la caméra et la caisse.'},
+ {id:'expo',t:'Rien d\'exposé sur Internet',d:'Le pare-feu bloque l\'accès à l\'interface du frigo depuis l\'extérieur.'},
+ {id:'maj',t:'Mises à jour faites',d:'Firmware du frigo et logiciel de caisse à jour, failles connues corrigées.'},
+ {id:'vlan',t:'Réseau découpé en VLAN',d:'Objets connectés, caisse et wifi clients ne se voient pas entre eux.'},
+ {id:'siem',t:'Surveillance (SIEM) avec alertes',d:'Une connexion bizarre déclenche une alerte et l\'accès est coupé.'},
+ {id:'bak',t:'Sauvegarde hors ligne du NAS',d:'Une copie débranchée permet de tout restaurer.'}
+];
+const $=s=>document.getElementById(s);
+const stage=$('stage'),svg=$('lines');
+$('nodes').innerHTML=N.map(n=>`<div class="node${n.id==='hack'?' hacker':''}" id="n-${n.id}" style="left:${n.x}%;top:${n.y/0.7}%"><div class="ic"><svg viewBox="0 0 24 24">${ICON[n.id]}</svg></div><small>${n.l}</small></div>`).join('');
+const P=Object.fromEntries(N.map(n=>[n.id,n]));
+svg.insertAdjacentHTML('beforeend',E.map(([a,b])=>`<line class="edge" id="e-${a}-${b}" x1="${P[a].x}" y1="${P[a].y}" x2="${P[b].x}" y2="${P[b].y}"/>`).join(''));
+$('opts').innerHTML=O.map(o=>`<label class="opt"><input type="checkbox" id="o-${o.id}"><span class="bx"></span><span><b>${o.t}</b><em>${o.d}</em></span></label>`).join('');
+const m=()=>Object.fromEntries(O.map(o=>[o.id,$('o-'+o.id).checked]));
+const segUpd=()=>{const v=$('o-vlan').checked;stage.classList.toggle('seg',v);$('lz').hidden=!v};
+O.forEach(o=>$('o-'+o.id).addEventListener('change',segUpd));
+const set=v=>{O.forEach(o=>$('o-'+o.id).checked=v);segUpd()};
+
+function plan(s){
+ const st=[];let foot=null,hits=0,stop=false;
+ const add=(k,txt,o={})=>st.push({k,txt,...o});
+ const detect=why=>{if(s.siem&&hits===1){add('good','SIEM : alerte « '+why+' ». Le technicien coupe l\'accès du pirate avant la suite.');stop=true}};
+ const camAtk=()=>{
+  if(!s.pwd){hits++;add('bad','Caméra admin/1234 : le pirate regarde le comptoir en direct.',{bad:'cam',loss:'cam',edges:[['box','cam']]});detect('connexion inhabituelle à la caméra')}
+  else add('good','Caméra : mot de passe solide, accès refusé.',{safe:['cam'],edges:[['box','cam']]});
+ };
+ add('info','Scan d\'Internet : le pirate cherche des objets connectés mal protégés…',{edges:[['hack','net']]});
+ if(!s.expo){
+  add('info','Interface d\'admin du frigo trouvée, ouverte sur Internet.',{edges:[['net','box'],['box','frigo']]});
+  if(!s.pwd){add('bad','Connexion au frigo avec admin/admin : réussie.',{bad:'frigo'});foot='frigo'}
+  else if(!s.maj){add('bad','Mot de passe changé, mais firmware jamais mis à jour : faille connue exploitée.',{bad:'frigo'});foot='frigo'}
+  else add('good','Mot de passe solide et firmware à jour : le frigo résiste.',{safe:['frigo']});
+ } else add('good','Pare-feu : rien d\'exposé, aucune porte d\'entrée depuis Internet.');
+ if(foot==='frigo'){hits++;add('bad','Sabotage : consigne du frigo passée de 4 °C à 15 °C. Marchandise perdue.',{bad:'frigo',loss:'frigo'});detect('connexion admin au frigo depuis une adresse inconnue')}
+ if(stop)return st;
+ if(!foot){add('info','Plan B : le pirate entre en client et lit le mot de passe wifi affiché au comptoir.',{edges:[['hack','wifi']]});add('info','Connecté au wifi de la boutique.',{edges:[['box','wifi']]});foot='wifi'}
+ if(s.vlan){
+  if(foot==='frigo'){
+   add('info','VLAN objets : la caméra est dans le même VLAN que le frigo, le pirate la voit encore.');
+   camAtk();if(stop)return st;
+   add('good','VLAN : depuis le VLAN objets, la caisse et le NAS sont invisibles. Attaque bloquée.',{safe:['caisse','nas']});
+  } else add('good','VLAN : le wifi clients est isolé. Frigo, caméra, caisse et NAS sont invisibles. Attaque bloquée.',{safe:['frigo','cam','caisse','nas']});
+  return st;
+ }
+ add('info','Le réseau est plat : le pirate voit tous les équipements de la boutique.',{edges:[['box','cam'],['box','caisse'],['box','nas'],['box','frigo']]});
+ hits++;add('bad','Interception (usurpation ARP) : le trafic de la caisse passe par le pirate. Tickets et e-mails clients lus, sans aucun mot de passe.',{bad:'caisse',loss:'ecoute'});detect('usurpation ARP détectée sur le réseau');if(stop)return st;
+ if(foot!=='frigo'){
+  if(!s.pwd||!s.maj){hits++;add('bad',!s.pwd?'Frigo admin/admin, depuis l\'intérieur du réseau : consigne passée de 4 °C à 15 °C. Marchandise perdue.':'Frigo pas à jour : faille connue exploitée depuis le réseau. Consigne passée à 15 °C.',{bad:'frigo',loss:'frigo'});detect('connexion admin au frigo depuis le wifi');if(stop)return st}
+  else add('good','Frigo : mot de passe solide et firmware à jour, accès refusé.',{safe:['frigo']});
+ }
+ camAtk();if(stop)return st;
+ if(!s.pwd||!s.maj){hits++;add('bad',!s.pwd?'Caisse : compte par défaut. Fichier clients et historique des ventes copiés.':'Caisse : logiciel pas à jour, faille exploitée. Fichier clients copié.',{bad:'caisse',loss:'caisse'});detect('accès anormal à la base clients');if(stop)return st}
+ else add('good','Caisse : à jour et bien protégée, le pirate n\'entre pas.');
+ if(!s.pwd||!s.maj){hits++;add('bad','Rançongiciel déposé sur le NAS : toutes les factures sont chiffrées.',{bad:'nas',loss:s.bak?'nas-r':'nas'});
+  if(s.bak)add('good','Sauvegarde hors ligne : factures restaurées, pas de rançon payée.');
+  detect('chiffrement massif de fichiers sur le NAS')}
+ else add('good','NAS : à jour et mot de passe solide, rien à faire.',{safe:['nas']});
+ return st;
+}
+const COST={frigo:20,ecoute:15,cam:15,caisse:25,nas:25,'nas-r':10};
+const NAME={frigo:'le frigo',ecoute:'le trafic de la caisse',cam:'la caméra',caisse:'la caisse',nas:'le NAS','nas-r':'le NAS (restauré)'};
+let clock=0,running=false,last=null;
+const ts=()=>{clock+=3+Math.floor(Math.random()*40);const t=3*3600+12*60+clock;return[t/3600|0,(t/60|0)%60,t%60].map(v=>String(v).padStart(2,'0')).join(':')};
+const logEl=$('log');
+function line(k,txt){const d=document.createElement('div');d.className=k;const t=document.createElement('span');t.className='t';t.textContent=ts();d.append(t,txt);logEl.append(d);logEl.scrollTop=logEl.scrollHeight}
+function reset(){document.querySelectorAll('.node').forEach(n=>n.classList.remove('bad','safe'));document.querySelectorAll('.edge').forEach(e=>e.classList.remove('hot'));logEl.innerHTML='';clock=0;$('res').hidden=true;$('sc').textContent='–'}
+const fast=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const wait=ms=>new Promise(r=>setTimeout(r,fast?60:ms));
+let abort=false;
+const go=$('go');
+async function run(){
+ if(running){abort=true;return}
+ running=true;abort=false;go.textContent='Arrêter l\'attaque';reset();
+ const s=m(),st=plan(s),lost=[];
+ for(const x of st){
+  if(abort){line('good','Attaque arrêtée manuellement.');document.querySelectorAll('.edge').forEach(e=>e.classList.remove('hot'));running=false;go.textContent='Lancer l\'attaque';return}
+  (x.edges||[]).forEach(([a,b])=>{const e=$('e-'+a+'-'+b)||$('e-'+b+'-'+a);e&&e.classList.add('hot')});
+  if(x.bad)$('n-'+x.bad).classList.add('bad');
+  (x.safe||[]).forEach(id=>{const n=$('n-'+id);n.classList.remove('bad');n.classList.add('safe')});
+  if(x.loss&&!lost.includes(x.loss))lost.push(x.loss);
+  line(x.k,x.txt);await wait(950);
+ }
+ let sc=100;lost.forEach(l=>sc-=COST[l]);sc=Math.max(0,sc);
+ const nb=O.filter(o=>s[o.id]).length;
+ $('sc').textContent=sc;
+ $('scl').textContent=sc>=90?'Boutique solide':sc>=60?'Dégâts limités':sc>=30?'Grosse casse':'Boutique à terre';
+ const v=$('verdict');
+ v.textContent=lost.length?`Le pirate a touché ${lost.map(l=>NAME[l]).join(', ')}. ${s.vlan?'':'La protection qui aurait le plus changé les choses : découper le réseau en VLAN.'}`:'Le pirate n\'a rien obtenu. Toutes les étapes ont été bloquées.';
+ last={sc,nb};$('res').hidden=false;running=false;go.textContent='Relancer l\'attaque';
+}
+go.addEventListener('click',run);
+$('rst').addEventListener('click',()=>{abort=true;setTimeout(()=>{reset();logEl.innerHTML='<div class="info"><span class="t">--:--:--</span>En attente. Coche tes protections puis lance l\'attaque.</div>';$('scl').textContent='Score de résistance sur 100';go.textContent='Lancer l\'attaque'},fast?80:1000)});
+$('pTyp').addEventListener('click',()=>{set(false);$('o-bak').checked=false});
+$('pMax').addEventListener('click',()=>set(true));
+$('share').addEventListener('click',async()=>{
+ if(!last)return;
+ const txt=`Ma boutique a obtenu ${last.sc}/100 face au pirate, avec ${last.nb} protection${last.nb>1?'s':''} sur 6. Et la tienne ? #cybersécurité`;
+ try{await navigator.clipboard.writeText(txt);$('share').textContent='Copié !'}catch(e){$('share').textContent='Copie impossible ici'}
+ setTimeout(()=>$('share').textContent='Copier mon score pour LinkedIn',1800);
+});
+segUpd();
+}
+</script>
+</body>
+</html>
